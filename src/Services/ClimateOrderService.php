@@ -56,7 +56,7 @@ class ClimateOrderService
                 $this->trace('basket_mismatch', $context);
                 return;
             }
-            if (!in_array($basket->currency, ClimateContributionService::CURRENCIES, true)) {
+            if (!in_array(pluginApp(ClimateContributionService::class)->currency(), ClimateContributionService::CURRENCIES, true)) {
                 $this->trace('currency_unsupported', $context);
                 return;
             }
