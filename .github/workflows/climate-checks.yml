@@ -17,5 +17,7 @@ jobs:
         run: php tests/export-price-defaults.php
       - name: JavaScript syntax
         run: node --check resources/js/climate-contribution.js
+      - name: Checkout synchronization contracts
+        run: node tests/climate-client.mjs
       - name: JSON syntax
         run: python3 -c "import json; [json.load(open(p)) for p in ['plugin.json', 'config.json']]"
