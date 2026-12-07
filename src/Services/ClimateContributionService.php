@@ -126,9 +126,15 @@ class ClimateContributionService
             : 1.0;
     }
 
-    public function state(): array
+    public function state(bool $refreshCalculation = false): array
     {
         $basket = $this->baskets->load();
+        if ($refreshCalculation && $this->eligible($basket)) {
+            // A currency/country change may leave the basket's first rendered
+            // amounts stale. Settle prices and tax before presenting the option.
+            $this->checkout->setShippingProfileId((int)$basket->shippingProfileId, true);
+            $basket = $this->baskets->load();
+        }
         if (!$this->eligible($basket)) {
             $this->session->setSessionValue(self::CONSENT_KEY, null);
         }
@@ -169,11 +175,14 @@ class ClimateContributionService
             throw new \RuntimeException('Der Warenkorb hat sich geändert. Bitte lade die Kasse neu.');
         }
         if ($this->selected($basket) === $selected) {
-            return $this->state();
+            return $this->state(true);
         }
 
+        // Compare the fee against a current calculation, rather than against
+        // cached amounts from before a currency/country change.
+        $before = $this->state(true)['basket'];
+        $basket = $this->baskets->load();
         $previous = $this->session->getSessionValue(self::CONSENT_KEY);
-        $before = pluginApp(BasketService::class)->getBasketForTemplate();
         $netFeeFactor = $this->netFeeFactor($basket);
         $this->session->setSessionValue(self::CONSENT_KEY, [
             'basketId' => $basketId,
