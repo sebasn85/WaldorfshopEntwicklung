@@ -56,8 +56,8 @@ class ClimateOrderService
                 $this->trace('basket_mismatch', $context);
                 return;
             }
-            if ($basket->currency !== 'EUR') {
-                $this->trace('currency_not_eur', $context);
+            if (!in_array($basket->currency, ClimateContributionService::CURRENCIES, true)) {
+                $this->trace('currency_unsupported', $context);
                 return;
             }
             if ((int)$basket->orderId > 0 && (int)$basket->orderId !== $orderId) {
