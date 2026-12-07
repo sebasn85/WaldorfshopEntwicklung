@@ -8,6 +8,7 @@ use Plenty\Modules\Item\VariationSalesPrice\Contracts\VariationSalesPriceReposit
 use Plenty\Modules\Pim\SearchService\Filter\ClientFilter;
 use Plenty\Modules\Pim\SearchService\Filter\VariationBaseFilter;
 use Plenty\Modules\Pim\VariationDataInterface\Contracts\VariationDataInterfaceContract;
+use Plenty\Modules\Pim\VariationDataInterface\Model\Attributes\VariationBaseAttribute;
 use Plenty\Modules\Pim\VariationDataInterface\Model\VariationDataInterfaceContext;
 use Plenty\Modules\System\Contracts\WebstoreRepositoryContract;
 use Plenty\Plugin\ConfigRepository;
@@ -85,7 +86,7 @@ class ExportPriceDefaults extends CronHandler
             $base->hasNoAnyPriceCalculationUuid(self::KNOWN_UUIDS);
             $context->addFilter($client);
             $context->addFilter($base);
-            $context->setParts(['base']);
+            $context->addPart(pluginApp(VariationBaseAttribute::class));
             $context->setPage($page, 200);
             $result = pluginApp(VariationDataInterfaceContract::class)->getResult($context);
             $count = 0;
