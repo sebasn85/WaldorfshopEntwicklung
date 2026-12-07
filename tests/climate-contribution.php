@@ -94,10 +94,15 @@ namespace {
         'shippingProfileId'=>7,'itemSum'=>78.99,'shippingAmount'=>4.90,'shippingAmountNet'=>4.90,'basketAmount'=>83.89];
     $service = new ClimateContributionService($session, $repo, $checkout, $config);
     $breakCalculation = false;
+    $pendingMerchandise = null;
     $recalculations = 0;
-    $checkout->recalculate = function () use ($repo, $service, $session, $basketService, $currencies, &$breakCalculation, &$recalculations) {
+    $checkout->recalculate = function () use ($repo, $service, $session, $basketService, $currencies, &$breakCalculation, &$pendingMerchandise, &$recalculations) {
         $recalculations++;
         $basket = $repo->basket;
+        if ($pendingMerchandise !== null) {
+            $basket->itemSum = $pendingMerchandise;
+            $pendingMerchandise = null;
+        }
         $event = new AfterShippingCostCalculated('DHL', 0, $basket->shippingProfileId);
         $basketService->inShippingCallback = true;
         try { $service->apply($event); }
@@ -115,7 +120,7 @@ namespace {
             $displayShipping = $basket->shippingAmount;
         }
         $basket->basketAmount = round($basket->itemSum + $displayShipping, 2)
-            + ($breakCalculation ? 1 : 0);
+            + ($breakCalculation && $service->selected($basket) ? 1 : 0);
     };
     check(!$service->selected($repo->basket), 'Initial consent must be false');
     $result = $service->setSelected(true, 10);
@@ -191,7 +196,7 @@ namespace {
     $result = $service->setSelected(false, 11);
     check(!$result['selected'], 'Legacy export consent can be revoked');
     check($result['basket']['basketAmount'] === 79.0, 'Legacy removal removes the amount actually charged');
-    check($recalculations === $callsBeforeRemoval + 1, 'Legacy removal needs only one shipping calculation');
+    check($recalculations === $callsBeforeRemoval + 2, 'Legacy removal uses preflight and one removal calculation');
     $basketService->totalVats = [19];
     $session->order->orderAmountVats = [19];
     $result = $service->setSelected(true, 11);
@@ -257,6 +262,16 @@ namespace {
     $checkoutCurrency->currency = 'USD';
     check(!$service->eligible($repo->basket), 'Unsupported checkout currency overrides a raw EUR basket');
     $checkoutCurrency->currency = null;
+    $session->setSessionValue(ClimateContributionService::CONSENT_KEY, null);
+    $repo->basket->itemSum = 33.0;
+    ($checkout->recalculate)();
+    $pendingMerchandise = 24.08;
+    $result = $service->setSelected(true, 11);
+    check($result['selected'] && $result['basket']['itemSum'] === 24.08,
+        'Currency repricing settles before the contribution comparison');
+    check($result['basket']['basketAmount'] === 29.48,
+        'Contribution adds exactly 0.50 to the current repriced basket');
+    $service->setSelected(false, 11);
     $repo->basket->basketItems = [];
     check(!$service->eligible($repo->basket), 'Empty basket ineligible');
     $service->state();
