@@ -61,6 +61,9 @@ namespace WaldorfshopErweiterungen\Services {
         const CURRENCIES = ['EUR', 'CHF', 'GBP'];
         public $active = true;
         public function enabled(): bool { return $this->active; }
+        public function currency(): string {
+            return $GLOBALS['services'][\Plenty\Modules\Basket\Contracts\BasketRepositoryContract::class]->load()->currency;
+        }
     }
 }
 namespace Plenty\Modules\Webshop\Template\Providers {
