@@ -2,6 +2,7 @@
     'use strict';
     var endpoint = '/rest/waldorfshop/climate-contribution';
     var busy = false;
+    var refreshing = false;
     var state = null;
     var panel, checkbox, status;
 
@@ -32,14 +33,14 @@
             headers['X-CSRF-TOKEN'] = token.value;
         }
         var envelope;
-        if (method === 'POST' && window.jQuery && window.jQuery.ajax) {
+        if (window.jQuery && window.jQuery.ajax) {
             // Ceres handles the response events through its global ajaxComplete listener.
             // Await resumes after that listener has updated basket and checkout stores.
             envelope = await new Promise(function (resolve, reject) {
                 window.jQuery.ajax({
                     url: endpoint, method: method, headers: headers,
                     contentType: 'application/json', dataType: 'json',
-                    data: JSON.stringify(body), cache: false
+                    data: body ? JSON.stringify(body) : undefined, cache: false
                 }).done(resolve).fail(function () { reject(new Error(message('save-failed'))); });
             });
         } else {
@@ -65,7 +66,9 @@
     }
 
     async function refresh() {
-        if (busy || !elements()) return;
+        if (busy || refreshing || !elements()) return;
+        refreshing = true;
+        checkbox.disabled = true;
         try {
             state = await request('GET');
             if (state.recalculated) { window.location.reload(); return; }
@@ -79,13 +82,15 @@
         } catch (error) {
             checkbox.disabled = true;
             status.textContent = message('load-failed');
+        } finally {
+            refreshing = false;
         }
     }
 
     async function change(event) {
         var selected = event.target.checked;
         if (!elements()) return;
-        if (busy || !state || !state.eligible) return;
+        if (busy || refreshing || !state || !state.eligible) return;
         busy = true;
         checkbox.disabled = true;
         status.textContent = message('updating');
