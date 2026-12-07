@@ -1,5 +1,11 @@
 # WaldorfshopErweiterungen
 
+## Climate contribution currencies (0.5.33)
+
+The voluntary contribution is a fixed **0.50 in the current basket currency** for EUR, CHF and GBP. It is not a converted EUR amount. Labels, terms and confirmation messages format the amount in the active shop language. The shipping fee, exact 50-minor-unit total-change check, unchanged merchandise-value check and Klimaauftrag tagging support all three currencies. Other currencies remain ineligible. Existing basket consent is retained when switching between supported currencies.
+
+Prepared for unlinked test set 449 on a separate branch. Preview validation must cover opt-in, opt-out, reload and currency changes before a live release. Historical EUR-only notes below describe earlier versions.
+
 ## Rename preparation (0.5.30)
 
 Prepared from `WaldorfshopSeoTest` commit `0bd4bc42131a07fa7cc47195f273e2c9adb8a565`.
