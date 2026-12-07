@@ -1,6 +1,6 @@
 <?php
 namespace Plenty\Modules\Cron\Contracts { abstract class CronHandler {} }
-namespace Plenty\Plugin\Log { trait Loggable {} }
+namespace Plenty\Plugin\Log { trait Loggable { private function getLogger($name) { return \pluginApp('logger'); } } }
 namespace Illuminate\Database\Eloquent { class ModelNotFoundException extends \RuntimeException {} }
 namespace {
     $services = [];
@@ -53,5 +53,39 @@ namespace {
     $rejected = false;
     try { $job->assign(7, 123, false); } catch (\RuntimeException $e) { $rejected = true; }
     check($rejected && count($v->writes) === 2, 'Removed client link must prevent a write');
-    echo "PASS: UI/import assignment, dry run, repeat, existing/inherited/legacy calculations, invalid prices and client scope\n";
+    class Settings { public $enabled = false; public $dryRun = true; public function get($key, $default) { return substr($key, -7) === 'enabled' ? $this->enabled : $this->dryRun; } }
+    class Stores { public $loads = 0; public $items = [['name' => 'Waldorfshop.eu', 'storeIdentifier' => 123]]; public function loadAll() { $this->loads++; return $this->items; } }
+    class Filter { public function isVisibleForClient($id) {} public function hasNoAnyPriceCalculationUuid($ids) {} }
+    class Context { public $page = 1; public function addFilter($f) {} public function addPart($part) {} public function setPage($page, $size) { $this->page = $page; } }
+    class Data {
+        public function getResult($context) { return $this; }
+        public function get() { return [(object)['id' => 8], (object)['id' => 8], ['id' => 9]]; }
+        public function total() { return 3; }
+    }
+    class Logger {
+        public $messages = [];
+        public function info($key, $data) { $this->messages[] = [$key, $data]; }
+        public function error($key, $data) { $this->messages[] = [$key, $data]; }
+    }
+    $cfg = new Settings(); $stores = new Stores(); $logger = new Logger();
+    $services['Plenty\\Plugin\\ConfigRepository'] = $cfg;
+    $services['Plenty\\Modules\\System\\Contracts\\WebstoreRepositoryContract'] = $stores;
+    $services['Plenty\\Modules\\Pim\\SearchService\\Filter\\ClientFilter'] = new Filter();
+    $services['Plenty\\Modules\\Pim\\SearchService\\Filter\\VariationBaseFilter'] = new Filter();
+    $services['Plenty\\Modules\\Pim\\VariationDataInterface\\Model\\VariationDataInterfaceContext'] = new Context();
+    $services['Plenty\\Modules\\Pim\\VariationDataInterface\\Model\\Attributes\\VariationBaseAttribute'] = new \stdClass();
+    $services['Plenty\\Modules\\Pim\\VariationDataInterface\\Contracts\\VariationDataInterfaceContract'] = new Data();
+    $services['logger'] = $logger;
+    $job->handle();
+    check($stores->loads === 0, 'Disabled automation must make no catalogue queries');
+    $cfg->enabled = true; $c->allowed = true;
+    $v->items[8] = fresh(8); $v->items[9] = fresh(9);
+    $job->handle();
+    check(count($v->writes) === 2 && end($logger->messages)[1]['eligible'] === 2, 'Dry run must deduplicate candidates without writes');
+    $cfg->dryRun = false; $job->handle();
+    check(count($v->writes) === 4 && end($logger->messages)[1]['assigned'] === 2, 'Enabled cron must assign both creation routes');
+    $stores->items[] = ['name' => 'Waldorfshop.eu', 'storeIdentifier' => 999];
+    $job->handle();
+    check(count($v->writes) === 4 && end($logger->messages)[0] === 'ExportPriceDefaults.failed', 'Ambiguous clients must fail closed');
+    echo "PASS: UI/import assignment, dry run, repeat, existing/inherited/legacy calculations, invalid prices, scope, disabled cron, deduplication and ambiguous clients\n";
 }
