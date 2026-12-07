@@ -7,6 +7,7 @@ use Plenty\Modules\Order\Shipping\Events\AfterShippingCostCalculated;
 use Plenty\Modules\Frontend\Contracts\Checkout;
 use Plenty\Modules\Frontend\Contracts\CurrencyExchangeRepositoryContract;
 use Plenty\Modules\Webshop\Contracts\SessionStorageRepositoryContract;
+use Plenty\Modules\Webshop\Contracts\CheckoutRepositoryContract;
 use Plenty\Plugin\ConfigRepository;
 
 /** The fee participates in Plenty's shipping, VAT and payment calculation. */
@@ -14,6 +15,7 @@ class ClimateContributionService
 {
     const AMOUNT = 0.50;
     const CURRENCIES = ['EUR', 'CHF', 'GBP'];
+    const DIAGNOSTIC_KEY = 'WaldorfshopErweiterungen.climateCalculation.v1';
     // Retain existing basket consent when switching from the previous plugin.
     const CONSENT_KEY = 'WaldorfshopSeoTest.climateConsent.v1';
 
@@ -42,8 +44,27 @@ class ClimateContributionService
     public function eligible($basket): bool
     {
         return $this->enabled() && $basket && $basket->id > 0
-            && in_array($basket->currency, self::CURRENCIES, true) && !$basket->orderId
+            && in_array($this->currency(), self::CURRENCIES, true) && !$basket->orderId
             && count($basket->basketItems) > 0;
+    }
+
+    public function currency(): string
+    {
+        // IO also takes the current currency from checkout, rather than from
+        // the raw basket model, when preparing the rendered basket.
+        return pluginApp(CheckoutRepositoryContract::class)->getCurrency();
+    }
+
+    public function calculationDiagnostics(): array
+    {
+        $diagnostic = $this->session->getSessionValue(self::DIAGNOSTIC_KEY);
+        return is_array($diagnostic) ? $diagnostic : [];
+    }
+
+    private function recordCalculation(array $details): void
+    {
+        $this->session->setSessionValue(self::DIAGNOSTIC_KEY,
+            array_merge($this->calculationDiagnostics(), $details));
     }
 
     public function selected($basket): bool
@@ -66,9 +87,10 @@ class ClimateContributionService
             // Shipping hooks use the system currency; Plenty converts the fee
             // to the basket currency later. Start with exactly 0.50 there.
             $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
-            $fee = $basket->currency === $currencies->getDefaultCurrency()
+            $currency = $this->currency();
+            $fee = $currency === $currencies->getDefaultCurrency()
                 ? self::AMOUNT
-                : $currencies->convertToDefaultCurrency($basket->currency, self::AMOUNT);
+                : $currencies->convertToDefaultCurrency($currency, self::AMOUNT);
             $order = $this->session->getOrder();
             // IO displays net totals only for net orders without collected VAT.
             // The shipping event takes gross fees, which Plenty converts to net.
@@ -80,6 +102,8 @@ class ClimateContributionService
             if ($order && $order->isNet && $netDisplay) {
                 $fee *= $this->netFeeFactor($basket, false);
             }
+            $this->recordCalculation(['currency'=>$currency, 'basketCurrency'=>$basket->currency,
+                'systemCurrency'=>$currencies->getDefaultCurrency(), 'systemFee'=>$fee]);
             $event->addAdditionalFee($fee);
         }
     }
@@ -131,7 +155,7 @@ class ClimateContributionService
             'eligible' => $this->eligible($basket),
             'selected' => $this->selected($basket),
             'amount' => self::AMOUNT,
-            'currency' => $basket ? $basket->currency : null,
+            'currency' => $this->currency(),
             'recalculated' => $recalculated,
             'basketId' => $basket ? (int)$basket->id : 0,
             'basket' => $templateBasket
@@ -189,12 +213,16 @@ class ClimateContributionService
             $legacyRemoval = !$selected && is_array($previous)
                 && !isset($previous['calculationVersion']) && $order && $order->isNet
                 && $difference >= -51 && $difference <= -40;
+            $this->recordCalculation(['expectedCents'=>$expectedCents, 'differenceCents'=>$difference,
+                'beforeAmount'=>$before['basketAmount'], 'afterAmount'=>$after['basket']['basketAmount'],
+                'beforeItems'=>$before['itemSum'], 'afterItems'=>$after['basket']['itemSum']]);
             if (($difference !== $expectedCents && !$legacyRemoval)
                 || (int)round($after['basket']['itemSum'] * 100) !== (int)round($before['itemSum'] * 100)) {
                 throw new \RuntimeException('Der Versandbeitrag konnte nicht eindeutig berechnet werden. Bitte lade die Kasse neu.');
             }
             return $after;
         } catch (\Throwable $error) {
+            $this->recordCalculation(['errorClass'=>get_class($error)]);
             $this->session->setSessionValue(self::CONSENT_KEY, $previous);
             $this->checkout->setShippingProfileId((int)$basket->shippingProfileId, true);
             throw $error;
