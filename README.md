@@ -1,10 +1,12 @@
 # WaldorfshopErweiterungen
 
-## Climate contribution currencies (0.5.34)
+## Climate contribution currencies (0.5.35)
 
 The voluntary contribution is a fixed **0.50 in the current basket currency** for EUR, CHF and GBP. It is not a converted EUR amount. Labels, terms and confirmation messages format the amount in the active shop language. The shipping fee, exact 50-minor-unit total-change check, unchanged merchandise-value check and Klimaauftrag tagging support all three currencies. Other currencies remain ineligible. Existing basket consent is retained when switching between supported currencies.
 
 Plenty's shipping hook accepts fees in the system currency. Before applying the fee, the currency service converts the fixed basket-currency amount back to the system currency; Plenty's later conversion therefore retains exactly 0.50 in the displayed order total. The script version is refreshed so existing browsers receive the currency-aware messages.
+
+The active currency comes from Plenty's checkout session, as in IO's basket renderer; the raw basket model can retain the system currency during shipping calculation. The existing diagnostics flag also returns the latest bounded calculation result for the current session, without changing ordinary checkout responses.
 
 Prepared for unlinked test set 449 on a separate branch. Preview validation must cover opt-in, opt-out, reload and currency changes before a live release. Historical EUR-only notes below describe earlier versions.
 
