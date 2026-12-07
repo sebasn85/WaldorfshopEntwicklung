@@ -14,6 +14,10 @@ class SeoTestServiceProvider extends TemplateServiceProvider
 
     public function boot()
     {
+        pluginApp(\Plenty\Modules\Cron\Services\CronContainer::class)->add(
+            \Plenty\Modules\Cron\Services\CronContainer::EVERY_FIFTEEN_MINUTES,
+            \WaldorfshopErweiterungen\Cron\ExportPriceDefaults::class
+        );
         pluginApp(\Plenty\Plugin\Events\Dispatcher::class)->listen(
             \Plenty\Modules\Order\Events\OrderCreated::class,
             function ($event) {
