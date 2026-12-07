@@ -16,6 +16,11 @@ namespace Plenty\Modules\Webshop\Contracts {
     }
 }
 namespace Plenty\Modules\Frontend\Contracts {
+    class CurrencyExchangeRepositoryContract {
+        public $rates = ['EUR'=>1.0, 'CHF'=>1.3, 'GBP'=>0.8];
+        public function getDefaultCurrency() { return 'EUR'; }
+        public function convertToDefaultCurrency($currency, $amount) { return $amount / $this->rates[$currency]; }
+    }
     class Checkout {
         public $recalculate;
         public function setShippingProfileId($id, $force) { ($this->recalculate)(); }
@@ -74,20 +79,22 @@ namespace {
     $basketService = new \IO\Services\BasketService();
     $basketService->repo = $repo;
     $basketService->session = $session;
+    $currencies = new \Plenty\Modules\Frontend\Contracts\CurrencyExchangeRepositoryContract();
+    $GLOBALS['services'][\Plenty\Modules\Frontend\Contracts\CurrencyExchangeRepositoryContract::class] = $currencies;
     $GLOBALS['services'][\IO\Services\BasketService::class] = $basketService;
     $repo->basket = (object)['id'=>10,'currency'=>'EUR','orderId'=>0,'basketItems'=>[1],
         'shippingProfileId'=>7,'itemSum'=>78.99,'shippingAmount'=>4.90,'shippingAmountNet'=>4.90,'basketAmount'=>83.89];
     $service = new ClimateContributionService($session, $repo, $checkout, $config);
     $breakCalculation = false;
     $recalculations = 0;
-    $checkout->recalculate = function () use ($repo, $service, $session, $basketService, &$breakCalculation, &$recalculations) {
+    $checkout->recalculate = function () use ($repo, $service, $session, $basketService, $currencies, &$breakCalculation, &$recalculations) {
         $recalculations++;
         $basket = $repo->basket;
         $event = new AfterShippingCostCalculated('DHL', 0, $basket->shippingProfileId);
         $basketService->inShippingCallback = true;
         try { $service->apply($event); }
         finally { $basketService->inShippingCallback = false; }
-        $fee = $event->getAdditonalFee();
+        $fee = $event->getAdditonalFee() * ($currencies->rates[$basket->currency] ?? 1.0);
         $base = ($basket->itemSum >= 79 ? 0 : 4.90);
         if ($session->order && $session->order->isNet && count($basketService->getTotalVats()) === 0) {
             $factor = 1 + ($basketService->calculationVat ?? $basketService->maxVat) / 100;
