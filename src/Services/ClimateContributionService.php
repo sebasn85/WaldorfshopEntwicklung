@@ -12,6 +12,7 @@ use Plenty\Plugin\ConfigRepository;
 class ClimateContributionService
 {
     const AMOUNT = 0.50;
+    const CURRENCIES = ['EUR', 'CHF', 'GBP'];
     // Retain existing basket consent when switching from the previous plugin.
     const CONSENT_KEY = 'WaldorfshopSeoTest.climateConsent.v1';
 
@@ -40,7 +41,7 @@ class ClimateContributionService
     public function eligible($basket): bool
     {
         return $this->enabled() && $basket && $basket->id > 0
-            && $basket->currency === 'EUR' && !$basket->orderId
+            && in_array($basket->currency, self::CURRENCIES, true) && !$basket->orderId
             && count($basket->basketItems) > 0;
     }
 
@@ -124,6 +125,7 @@ class ClimateContributionService
             'eligible' => $this->eligible($basket),
             'selected' => $this->selected($basket),
             'amount' => self::AMOUNT,
+            'currency' => $basket ? $basket->currency : null,
             'recalculated' => $recalculated,
             'basketId' => $basket ? (int)$basket->id : 0,
             'basket' => $templateBasket
