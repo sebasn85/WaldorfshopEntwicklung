@@ -133,8 +133,8 @@ namespace {
     check($existingOrderEvent->getAdditonalFee() === 0.0, 'Existing-order shipping calculation ignores basket consent');
     $repo->basket->id = 11;
     check(!$service->selected($repo->basket), 'New basket requires new consent');
-    $repo->basket->currency = 'CHF';
-    check(!$service->eligible($repo->basket), 'CHF ineligible');
+    $repo->basket->currency = 'USD';
+    check(!$service->eligible($repo->basket), 'Unsupported currency remains ineligible');
     $repo->basket->currency = 'EUR';
     $session->order = (object)['isNet'=>true, 'orderAmountVats'=>[19]];
     // Legacy order metadata can retain source VAT while IO displays VAT-free net totals.
@@ -190,6 +190,42 @@ namespace {
     check(!$service->state()['recalculated'], 'Corrected country mode does not repeat recalculation');
     $service->setSelected(false, 11);
     check($repo->basket->basketAmount === 79.0, 'Removal after country switch restores base total');
+    foreach (['EUR', 'CHF', 'GBP'] as $currency) {
+        foreach ([false, true] as $netDisplay) {
+            foreach ([78.99, 79.0] as $merchandise) {
+                $repo->basket->currency = $currency;
+                $repo->basket->itemSum = $merchandise;
+                $session->order = (object)['isNet'=>$netDisplay, 'orderAmountVats'=>[19]];
+                $basketService->calculationVat = null;
+                $basketService->totalVats = [];
+                $basketService->maxVat = 19;
+                $session->setSessionValue(ClimateContributionService::CONSENT_KEY, null);
+                ($checkout->recalculate)();
+                $baseTotal = $repo->basket->basketAmount;
+                $result = $service->setSelected(true, 11);
+                check($result['currency'] === $currency && $result['amount'] === 0.5,
+                    'API exposes a fixed half-unit in '.$currency);
+                check((int)round(($result['basket']['basketAmount'] - $baseTotal) * 100) === 50,
+                    $currency.' opt-in adds exactly 50 minor units in gross/net display');
+                check($result['basket']['itemSum'] === $merchandise,
+                    $currency.' contribution does not change merchandise thresholds');
+                ($checkout->recalculate)();
+                $reloaded = $service->state();
+                check($reloaded['selected'] && (int)round(($reloaded['basket']['basketAmount'] - $baseTotal) * 100) === 50,
+                    $currency.' reload/recalculation preserves a single contribution');
+                $nextCurrency = $currency === 'CHF' ? 'GBP' : 'CHF';
+                $repo->basket->currency = $nextCurrency;
+                ($checkout->recalculate)();
+                $switched = $service->state();
+                check($switched['selected'] && $switched['currency'] === $nextCurrency
+                    && (int)round(($switched['basket']['basketAmount'] - $baseTotal) * 100) === 50,
+                    'Supported currency switch preserves consent and a fixed half-unit');
+                $result = $service->setSelected(false, 11);
+                check(!$result['selected'] && $repo->basket->basketAmount === $baseTotal,
+                    $nextCurrency.' opt-out restores the base total');
+            }
+        }
+    }
     $session->order = null;
     $repo->basket->basketItems = [];
     check(!$service->eligible($repo->basket), 'Empty basket ineligible');
