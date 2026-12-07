@@ -5,6 +5,7 @@ use IO\Services\BasketService;
 use Plenty\Modules\Basket\Contracts\BasketRepositoryContract;
 use Plenty\Modules\Order\Shipping\Events\AfterShippingCostCalculated;
 use Plenty\Modules\Frontend\Contracts\Checkout;
+use Plenty\Modules\Frontend\Contracts\CurrencyExchangeRepositoryContract;
 use Plenty\Modules\Webshop\Contracts\SessionStorageRepositoryContract;
 use Plenty\Plugin\ConfigRepository;
 
@@ -62,7 +63,12 @@ class ClimateContributionService
         }
         $basket = $this->baskets->load();
         if ($this->selected($basket)) {
-            $fee = self::AMOUNT;
+            // Shipping hooks use the system currency; Plenty converts the fee
+            // to the basket currency later. Start with exactly 0.50 there.
+            $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
+            $fee = $basket->currency === $currencies->getDefaultCurrency()
+                ? self::AMOUNT
+                : $currencies->convertToDefaultCurrency($basket->currency, self::AMOUNT);
             $order = $this->session->getOrder();
             // IO displays net totals only for net orders without collected VAT.
             // The shipping event takes gross fees, which Plenty converts to net.
