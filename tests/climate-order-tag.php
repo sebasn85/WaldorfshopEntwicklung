@@ -58,6 +58,7 @@ namespace Plenty\Plugin\Log {
 namespace WaldorfshopErweiterungen\Services {
     class ClimateContributionService {
         const CONSENT_KEY = 'consent';
+        const CURRENCIES = ['EUR', 'CHF', 'GBP'];
         public $active = true;
         public function enabled(): bool { return $this->active; }
     }
@@ -159,8 +160,8 @@ namespace {
     $order->orderItems[0]->itemVariationId = 26432;
     $repo->basket->orderId = 103; $handler(new OrderCreated($order));
     check($relations->writes === $writes, 'Basket bound to another order is ignored');
-    $repo->basket->orderId = 102; $repo->basket->currency = 'CHF'; $handler(new OrderCreated($order));
-    check($relations->writes === $writes, 'Non-EUR basket is ignored');
+    $repo->basket->orderId = 102; $repo->basket->currency = 'USD'; $handler(new OrderCreated($order));
+    check($relations->writes === $writes, 'Unsupported basket currency is ignored');
     $repo->basket->currency = 'EUR'; $consent->active = false; $handler(new OrderCreated($order));
     check($relations->writes === $writes, 'Disabled contribution is ignored');
     check(count($GLOBALS['logger']->errors) === 0, 'Normal diagnostic exits must not produce ERROR logs');
@@ -196,5 +197,18 @@ namespace {
     $order->orderItems[] = (object)['typeId'=>1,'itemVariationId'=>37374,'quantity'=>1,'orderItemName'=>'Postkartenbuch (Gratisgeschenk)'];
     $handler(new OrderCreated($order));
     check($relations->findRelationship(88,105,'order') !== null, 'Checkout gift preserves climate tag');
+    foreach (['CHF', 'GBP'] as $index => $currency) {
+        $order->id = 106 + $index;
+        $repo->basket->orderId = $order->id;
+        $repo->basket->currency = $currency;
+        $session->consent = ['basketId'=>10, 'accepted'=>false];
+        $handler(new OrderCreated($order));
+        check($relations->findRelationship(88,$order->id,'order') === null,
+            $currency.' order without opt-in is not tagged');
+        $session->consent = ['basketId'=>10, 'accepted'=>true];
+        $handler(new OrderCreated($order));
+        check($relations->findRelationship(88,$order->id,'order') !== null,
+            $currency.' opted-in order receives the climate tag');
+    }
     echo $GLOBALS['checks']." native climate order tagging checks passed\n";
 }
