@@ -9,7 +9,10 @@ class ClimateContributionResource extends ApiResource
 {
     public function index(): Response
     {
-        $state = pluginApp(ClimateContributionService::class)->state();
+        $state = pluginApp(ClimateContributionService::class)->state(true);
+        // Ceres applies these authoritative amounts before the checkbox is enabled.
+        $this->response->eventData['AfterBasketChanged'] = ['basket' => null];
+        $this->response->eventData['CheckoutChanged'] = ['checkout' => null];
         if ((string)$this->request->get('diagnostics') === '1') {
             $state['calculationDiagnostic'] = pluginApp(ClimateContributionService::class)->calculationDiagnostics();
             $state['orderDiagnostic'] = pluginApp(\WaldorfshopErweiterungen\Services\ClimateOrderService::class)->diagnostics();
