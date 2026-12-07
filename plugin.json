@@ -2,7 +2,7 @@
     "name": "WaldorfshopErweiterungen",
     "namespace": "WaldorfshopErweiterungen",
     "type": "theme",
-    "version": "0.5.32",
+    "version": "0.5.33",
     "license": "AGPL-3.0",
     "isClosedSource": false,
     "description": "Waldorfshop extensions for SEO, checkout localisation, voluntary shipping contributions and optional CHF/GBP calculation defaults.",
@@ -18,7 +18,7 @@
     "dataProviders": [
         {
             "key": "WaldorfshopErweiterungen\\Providers\\ClimateContributionProvider",
-            "name": "Freiwilliger Versandbeitrag (0,50 EUR)",
+            "name": "Freiwilliger Versandbeitrag (0,50 EUR/CHF/GBP)",
             "description": "Opt-in vor der Bestellsumme.",
             "defaultLayoutContainer": "Ceres::Checkout.BeforeBasketTotals"
         },
