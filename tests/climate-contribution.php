@@ -7,6 +7,11 @@ namespace Plenty\Plugin {
     }
 }
 namespace Plenty\Modules\Webshop\Contracts {
+    class CheckoutRepositoryContract {
+        public $currency = null;
+        public $baskets;
+        public function getCurrency() { return $this->currency ?? $this->baskets->load()->currency; }
+    }
     class SessionStorageRepositoryContract {
         public $values = [];
         public $order;
@@ -74,6 +79,9 @@ namespace {
     $GLOBALS['checks'] = 0;
     $session = new \Plenty\Modules\Webshop\Contracts\SessionStorageRepositoryContract();
     $repo = new \Plenty\Modules\Basket\Contracts\BasketRepositoryContract();
+    $checkoutCurrency = new \Plenty\Modules\Webshop\Contracts\CheckoutRepositoryContract();
+    $checkoutCurrency->baskets = $repo;
+    $GLOBALS['services'][\Plenty\Modules\Webshop\Contracts\CheckoutRepositoryContract::class] = $checkoutCurrency;
     $checkout = new \Plenty\Modules\Frontend\Contracts\Checkout();
     $config = new \Plenty\Plugin\ConfigRepository();
     $basketService = new \IO\Services\BasketService();
@@ -234,6 +242,21 @@ namespace {
         }
     }
     $session->order = null;
+    $repo->basket->currency = 'EUR';
+    $session->setSessionValue(ClimateContributionService::CONSENT_KEY,
+        ['basketId'=>11, 'accepted'=>true]);
+    foreach (['CHF', 'GBP'] as $currency) {
+        $checkoutCurrency->currency = $currency;
+        $event = new AfterShippingCostCalculated('DHL', 0, 7);
+        $service->apply($event);
+        check(abs($event->getAdditonalFee() * $currencies->rates[$currency] - 0.5) < 0.00001,
+            'Shipping hook uses checkout '.$currency.' even when the raw basket says EUR');
+        check($service->state()['currency'] === $currency,
+            'API currency follows the active checkout session');
+    }
+    $checkoutCurrency->currency = 'USD';
+    check(!$service->eligible($repo->basket), 'Unsupported checkout currency overrides a raw EUR basket');
+    $checkoutCurrency->currency = null;
     $repo->basket->basketItems = [];
     check(!$service->eligible($repo->basket), 'Empty basket ineligible');
     $service->state();
