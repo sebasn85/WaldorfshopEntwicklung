@@ -6,7 +6,21 @@
     var panel, checkbox, status;
 
     function message(key) {
-        return panel.getAttribute('data-ws-climate-' + key) || '';
+        return formatAmount(panel.getAttribute('data-ws-climate-' + key) || '');
+    }
+
+    function formatAmount(text) {
+        if (!state || !state.currency || typeof state.amount !== 'number') return text;
+        var amount = new Intl.NumberFormat(document.documentElement.lang || 'de', {
+            style: 'currency', currency: state.currency
+        }).format(state.amount);
+        return text.replace(/\{amount\}/g, amount);
+    }
+
+    function renderAmount() {
+        panel.querySelectorAll('[data-ws-climate-text]').forEach(function (element) {
+            element.textContent = formatAmount(element.getAttribute('data-ws-climate-text'));
+        });
     }
 
     async function request(method, body) {
@@ -56,6 +70,7 @@
             state = await request('GET');
             if (state.recalculated) { window.location.reload(); return; }
             if (!elements()) return;
+            renderAmount();
             panel.hidden = !state.enabled;
             checkbox.checked = state.selected === true;
             checkbox.disabled = !state.eligible;
@@ -89,6 +104,7 @@
             // Let Vue finish rendering the store changes before updating the current controls.
             await new Promise(function (resolve) { window.requestAnimationFrame(resolve); });
             elements();
+            renderAmount();
             panel.hidden = !state.enabled;
             checkbox.checked = state.selected === true;
             checkbox.disabled = !state.eligible;
