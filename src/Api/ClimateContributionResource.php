@@ -11,6 +11,7 @@ class ClimateContributionResource extends ApiResource
     {
         $state = pluginApp(ClimateContributionService::class)->state();
         if ((string)$this->request->get('diagnostics') === '1') {
+            $state['calculationDiagnostic'] = pluginApp(ClimateContributionService::class)->calculationDiagnostics();
             $state['orderDiagnostic'] = pluginApp(\WaldorfshopErweiterungen\Services\ClimateOrderService::class)->diagnostics();
         }
         return $this->response->create($state, 200);
