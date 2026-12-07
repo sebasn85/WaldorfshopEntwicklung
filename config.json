@@ -13,6 +13,27 @@
                     }
                 }
             }
+        },
+        "Config.exportPriceTab": {
+            "label": "Config.exportPriceTab",
+            "formFields": {
+                "exportPrices.enabled": {
+                    "type": "checkBox",
+                    "required": false,
+                    "label": "Config.exportPriceEnabled",
+                    "options": {
+                        "defaultValue": "false"
+                    }
+                },
+                "exportPrices.dryRun": {
+                    "type": "checkBox",
+                    "required": false,
+                    "label": "Config.exportPriceDryRun",
+                    "options": {
+                        "defaultValue": "true"
+                    }
+                }
+            }
         }
     }
 }

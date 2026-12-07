@@ -13,6 +13,8 @@ jobs:
         run: php tests/climate-contribution.php
       - name: Climate order tagging contracts
         run: php tests/climate-order-tag.php
+      - name: Export price default contracts
+        run: php tests/export-price-defaults.php
       - name: JavaScript syntax
         run: node --check resources/js/climate-contribution.js
       - name: JSON syntax

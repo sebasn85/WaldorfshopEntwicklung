@@ -74,6 +74,13 @@ namespace Plenty\Plugin\Events {
         public function listen($name, $callback) { $this->listeners[$name] = $callback; }
     }
 }
+namespace Plenty\Modules\Cron\Services {
+    class CronContainer {
+        const EVERY_FIFTEEN_MINUTES = 15;
+        public $jobs = [];
+        public function add($schedule, $class, $position = 0) { $this->jobs[] = [$schedule, $class]; }
+    }
+}
 namespace {
     use WaldorfshopErweiterungen\Services\ClimateOrderService;
     use WaldorfshopErweiterungen\Services\ClimateOrderTagService;
@@ -105,6 +112,7 @@ namespace {
     $dispatcher = new \Plenty\Plugin\Events\Dispatcher();
     $service = new ClimateOrderService();
     $GLOBALS['services'] = [
+        \Plenty\Modules\Cron\Services\CronContainer::class => new \Plenty\Modules\Cron\Services\CronContainer(),
         \Plenty\Modules\Basket\Contracts\BasketRepositoryContract::class=>$repo,
         \Plenty\Modules\Webshop\Contracts\SessionStorageRepositoryContract::class=>$session,
         \WaldorfshopErweiterungen\Services\ClimateContributionService::class=>$consent,
@@ -114,6 +122,7 @@ namespace {
     ];
     $provider = new \WaldorfshopErweiterungen\Providers\SeoTestServiceProvider();
     $provider->register(); $provider->boot();
+    check($GLOBALS['services'][\Plenty\Modules\Cron\Services\CronContainer::class]->jobs === [[15, \WaldorfshopErweiterungen\Cron\ExportPriceDefaults::class]], 'Export price cron is registered without replacing climate listeners');
     check(!class_exists('IO\\Services\\OrderService', false), 'Bootstrap does not depend on IO inheritance');
     check(isset($dispatcher->listeners[OrderCreated::class]), 'Native order-created listener is registered');
     $order = (object)['id'=>101, 'typeId'=>1, 'orderItems'=>[
