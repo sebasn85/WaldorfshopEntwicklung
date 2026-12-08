@@ -14,6 +14,12 @@ class SeoTestServiceProvider extends TemplateServiceProvider
 
     public function boot()
     {
+        // IO registers its services before plugin boot. Apply this binding here
+        // so the checkout's separate head template receives the same corrected URL.
+        $this->getApplication()->singleton(
+            \IO\Services\UrlService::class,
+            \WaldorfshopErweiterungen\Services\ShopUrlService::class
+        );
         pluginApp(\Plenty\Modules\Cron\Services\CronContainer::class)->add(
             \Plenty\Modules\Cron\Services\CronContainer::EVERY_FIFTEEN_MINUTES,
             \WaldorfshopErweiterungen\Cron\ExportPriceDefaults::class
