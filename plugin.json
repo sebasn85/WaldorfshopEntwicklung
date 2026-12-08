@@ -2,7 +2,7 @@
     "name": "WaldorfshopErweiterungen",
     "namespace": "WaldorfshopErweiterungen",
     "type": "theme",
-    "version": "0.5.36",
+    "version": "0.5.37",
     "license": "AGPL-3.0",
     "isClosedSource": false,
     "description": "Waldorfshop extensions for SEO, checkout localisation, voluntary shipping contributions and optional CHF/GBP calculation defaults.",
