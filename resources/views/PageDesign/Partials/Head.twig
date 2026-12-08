@@ -12,8 +12,12 @@
 
 {% set canonicalUrl = services.url.getCanonicalURL() %}
 {% set languageUrls = services.url.getLanguageURLs() %}
-{# Align this existing help page with its sitemap URL; no global URL setting. #}
-{% set t08CanonicalAliases = {'https://www.waldorfshop.eu/beratung/bestellhilfe/': 'https://www.waldorfshop.eu/beratung/bestellhilfe'} %}
+{# Normalize known aliases to their working public URLs without changing global routes. #}
+{% set t08CanonicalAliases = {
+    'https://www.waldorfshop.eu/beratung/bestellhilfe/': 'https://www.waldorfshop.eu/beratung/bestellhilfe',
+    'https://www.waldorfshop.eu/nl/kassa/': 'https://www.waldorfshop.eu/nl/checkout',
+    'https://www.waldorfshop.eu/nl/kassa': 'https://www.waldorfshop.eu/nl/checkout'
+} %}
 {% set canonicalUrl = t08CanonicalAliases[canonicalUrl] | default(canonicalUrl) %}
 {% set canonicalQueryString = services.url.getCanonicalQueryString() %}
 
