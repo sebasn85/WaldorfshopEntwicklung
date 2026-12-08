@@ -102,6 +102,7 @@ namespace {
     $GLOBALS['application'] = new class {
         public $bindings = [];
         public function register($class) {}
+        public function singleton($abstract, $concrete) { $this->bindings[$abstract] = $concrete; }
     };
     $repo = new \Plenty\Modules\Basket\Contracts\BasketRepositoryContract();
     $repo->basket = (object)['id'=>10, 'currency'=>'EUR', 'orderId'=>null,
