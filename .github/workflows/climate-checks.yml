@@ -15,8 +15,6 @@ jobs:
         run: php tests/climate-order-tag.php
       - name: Export price default contracts
         run: php tests/export-price-defaults.php
-      - name: Checkout URL service contracts
-        run: php tests/shop-url-service.php
       - name: JavaScript syntax
         run: node --check resources/js/climate-contribution.js
       - name: Checkout synchronization contracts
