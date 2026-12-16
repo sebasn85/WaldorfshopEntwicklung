@@ -37,7 +37,7 @@ class SeoTestServiceProvider extends TemplateServiceProvider
             function ($event) {
                 pluginApp(\WaldorfshopErweiterungen\Services\SwissShippingService::class)->applyBasket($event);
             },
-            -1000
+            1000
         );
         $this->overrideTemplate(
             'Ceres::PageDesign.Partials.PageMetadata',
