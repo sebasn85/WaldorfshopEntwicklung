@@ -73,7 +73,7 @@ class SwissShippingService
 
     private function nativeQuotes($basket): array
     {
-        $key = md5(serialize([$basket->currency, $basket->itemSumNet, $basket->couponCode, $basket->basketItems]));
+        $key = json_encode([$basket->currency, $basket->itemSumNet, $basket->couponCode, $basket->basketItems]);
         if (isset($this->native[$key])) return $this->native[$key];
         $classId = pluginApp(ContactRepositoryContract::class)->getContactClassId();
         $params = ['countryId'=>4, 'webstoreId'=>pluginApp(Application::class)->getWebstoreId(),
@@ -89,7 +89,7 @@ class SwissShippingService
         foreach ($rows as $row) {
             $id = $row['parcelServicePresetId'] ?? null;
             // A combined profile (e.g. "29_13") must retain all special-goods charges.
-            if (!is_numeric($id) || !in_array((int)$id, self::STANDARD_PROFILES, true)) continue;
+            if (!in_array((string)$id, ['6', '22', '27', '29'], true)) continue;
             if (!isset($row['shippingAmount']) || !is_numeric($row['shippingAmount'])) continue;
             $native[(int)$id] = (float)$row['shippingAmount'];
         }
