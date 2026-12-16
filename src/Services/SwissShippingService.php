@@ -67,7 +67,12 @@ class SwissShippingService
         if (!in_array($profileId, self::STANDARD_PROFILES, true)) return;
         if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
         try {
-            $native = $this->nativeQuotes($basket);
+            // Temporary test-set probe: avoid recursive calculation/cache contamination.
+            $native = [6 => 0.0, 22 => 7.99, 27 => 11.99, 29 => 13.99];
+            $preset = pluginApp(ParcelServicePresetRepositoryContract::class)->getPresetById($profileId);
+            $this->getLogger(self::class)->error('SwissShippingConstraintDebug', [
+                'profileId'=>$profileId, 'regions'=>$preset->parcelServiceRegionConstraint->toArray()
+            ]);
             $this->getLogger(self::class)->error('SwissShippingNativeDebug', ['native'=>$native]);
             if (!array_key_exists($profileId, $native)) return;
             $free = (int)round($this->netValueChf($basket) * 100) >= 8900;
@@ -91,6 +96,7 @@ class SwissShippingService
     /** Apply fixed postage before Plenty calculates the authoritative basket totals. */
     public function applyBasket($event): void
     {
+        return; // Temporary isolation probe: use only the shipping calculation hook.
         if (self::$quoting) return;
         $basket = $event->getBasket();
         if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
