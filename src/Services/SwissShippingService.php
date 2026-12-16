@@ -78,6 +78,10 @@ class SwissShippingService
                     * $this->shippingTaxFactor($basket);
             }
             $event->addAdditionalFee($grossTarget - $native[$profileId]);
+            $this->getLogger(self::class)->error('SwissShippingResultDebug', [
+                'profileId'=>$profileId, 'native'=>$native[$profileId], 'target'=>$grossTarget,
+                'netChf'=>$this->netValueChf($basket), 'fee'=>$event->getAdditonalFee()
+            ]);
         } catch (\Throwable $error) {
             $this->getLogger(self::class)->error('SwissShippingCalculation', ['message'=>$error->getMessage()]);
         }
