@@ -87,6 +87,39 @@ class SwissShippingService
         }
     }
 
+
+    /** Apply fixed postage before Plenty calculates the authoritative basket totals. */
+    public function applyBasket($event): void
+    {
+        if (self::$quoting) return;
+        $basket = $event->getBasket();
+        if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
+        $profileId = (string)$basket->shippingProfileId;
+        if (!in_array($profileId, ['6', '22', '27', '29'], true)) return;
+        try {
+            $native = $this->nativeQuotes($basket);
+            if (!isset($native[(int)$profileId])) return;
+            $netChf = $this->netValueChf($basket);
+            $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
+            $systemTarget = (int)round($netChf * 100) >= 8900 ? 0.0
+                : $currencies->convertToDefaultCurrency('CHF', self::POSTAGE);
+            $climate = pluginApp(ClimateContributionService::class);
+            if ($climate->selected($basket)) {
+                $systemTarget += $currencies->convertToDefaultCurrency(
+                    pluginApp(CheckoutRepositoryContract::class)->getCurrency(), ClimateContributionService::AMOUNT);
+            }
+            $grossTarget = $systemTarget * $this->shippingTaxFactor($basket);
+            $before = $event->getShippingCosts();
+            $event->setShippingCosts($grossTarget);
+            $this->getLogger(self::class)->error('SwissShippingBasketResultDebug', [
+                'profileId'=>$profileId, 'netChf'=>$netChf, 'before'=>$before,
+                'target'=>$grossTarget, 'result'=>$event->getShippingCosts()
+            ]);
+        } catch (\Throwable $error) {
+            $this->getLogger(self::class)->error('SwissShippingBasketCalculation', ['message'=>$error->getMessage()]);
+        }
+    }
+
     private function nativeQuotes($basket): array
     {
         $key = json_encode([$basket->currency, $basket->itemSumNet, $basket->couponCode, $basket->basketItems]);
