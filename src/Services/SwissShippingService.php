@@ -40,7 +40,7 @@ class SwissShippingService
             $net -= (float)$order->couponCodeValidation->salesDiscountNet;
         }
         $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
-        $currency = $basket->currency ?: $currencies->getDefaultCurrency();
+        $currency = pluginApp(CheckoutRepositoryContract::class)->getCurrency();
         if ($currency === 'CHF') return max(0, $net);
         if ($currency !== $currencies->getDefaultCurrency()) {
             $net = $currencies->convertToDefaultCurrency($currency, $net);
@@ -52,11 +52,20 @@ class SwissShippingService
     {
         if (self::$quoting || $event->getOrderId() > 0) return;
         $profileId = (int)$event->getShippingProfileId();
-        if (!in_array($profileId, self::STANDARD_PROFILES, true)) return;
         $basket = pluginApp(BasketRepositoryContract::class)->load();
+        if ((int)pluginApp(CheckoutRepositoryContract::class)->getShippingCountryId() === 4) {
+            $this->getLogger(self::class)->info('SwissShippingDebug', [
+                'profileId'=>$profileId, 'basketProfile'=>$basket->shippingProfileId,
+                'currency'=>$basket->currency, 'checkoutCurrency'=>pluginApp(CheckoutRepositoryContract::class)->getCurrency(),
+                'net'=>$basket->itemSumNet, 'items'=>count($basket->basketItems),
+                'coupon'=>$basket->shippingDeleteByCoupon
+            ]);
+        }
+        if (!in_array($profileId, self::STANDARD_PROFILES, true)) return;
         if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
         try {
             $native = $this->nativeQuotes($basket);
+            $this->getLogger(self::class)->info('SwissShippingNativeDebug', ['native'=>$native]);
             if (!array_key_exists($profileId, $native)) return;
             $free = (int)round($this->netValueChf($basket) * 100) >= 8900;
             $grossTarget = 0.0;
