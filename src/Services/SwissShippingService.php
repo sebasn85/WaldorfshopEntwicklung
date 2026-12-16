@@ -54,7 +54,7 @@ class SwissShippingService
         $profileId = (int)$event->getShippingProfileId();
         $basket = pluginApp(BasketRepositoryContract::class)->load();
         if ((int)pluginApp(CheckoutRepositoryContract::class)->getShippingCountryId() === 4) {
-            $this->getLogger(self::class)->info('SwissShippingDebug', [
+            $this->getLogger(self::class)->error('SwissShippingDebug', [
                 'profileId'=>$profileId, 'basketProfile'=>$basket->shippingProfileId,
                 'currency'=>$basket->currency, 'checkoutCurrency'=>pluginApp(CheckoutRepositoryContract::class)->getCurrency(),
                 'net'=>$basket->itemSumNet, 'items'=>count($basket->basketItems),
@@ -65,7 +65,7 @@ class SwissShippingService
         if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
         try {
             $native = $this->nativeQuotes($basket);
-            $this->getLogger(self::class)->info('SwissShippingNativeDebug', ['native'=>$native]);
+            $this->getLogger(self::class)->error('SwissShippingNativeDebug', ['native'=>$native]);
             if (!array_key_exists($profileId, $native)) return;
             $free = (int)round($this->netValueChf($basket) * 100) >= 8900;
             $grossTarget = 0.0;
