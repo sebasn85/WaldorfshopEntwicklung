@@ -66,45 +66,19 @@ class SwissShippingService
         }
         if (!in_array($profileId, self::STANDARD_PROFILES, true)) return;
         if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
-        try {
-            // Temporary test-set probe: avoid recursive calculation/cache contamination.
-            $native = [6 => 0.0, 22 => 7.99, 27 => 11.99, 29 => 13.99];
-            $preset = pluginApp(ParcelServicePresetRepositoryContract::class)->getPresetById($profileId);
-            $this->getLogger(self::class)->error('SwissShippingConstraintDebug', [
-                'profileId'=>$profileId, 'regions'=>$preset->parcelServiceRegionConstraint->toArray()
-            ]);
-            $this->getLogger(self::class)->error('SwissShippingNativeDebug', ['native'=>$native]);
-            if (!array_key_exists($profileId, $native)) return;
-            $free = (int)round($this->netValueChf($basket) * 100) >= 8900;
-            $grossTarget = 0.0;
-            if (!$free) {
-                $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
-                $grossTarget = $currencies->convertToDefaultCurrency('CHF', self::POSTAGE)
-                    * $this->shippingTaxFactor($basket);
-            }
-            $event->addAdditionalFee($grossTarget - $native[$profileId]);
-            $this->getLogger(self::class)->error('SwissShippingResultDebug', [
-                'profileId'=>$profileId, 'native'=>$native[$profileId], 'target'=>$grossTarget,
-                'netChf'=>$this->netValueChf($basket), 'fee'=>$event->getAdditonalFee()
-            ]);
-        } catch (\Throwable $error) {
-            $this->getLogger(self::class)->error('SwissShippingCalculation', ['message'=>$error->getMessage()]);
-        }
+        // Basket shipping is applied through AfterBasketChanged; do not recursively quote here.
     }
 
 
     /** Apply fixed postage before Plenty calculates the authoritative basket totals. */
     public function applyBasket($event): void
     {
-        return; // Temporary isolation probe: use only the shipping calculation hook.
         if (self::$quoting) return;
         $basket = $event->getBasket();
         if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
         $profileId = (string)$basket->shippingProfileId;
         if (!in_array($profileId, ['6', '22', '27', '29'], true)) return;
         try {
-            $native = $this->nativeQuotes($basket);
-            if (!isset($native[(int)$profileId])) return;
             $netChf = $this->netValueChf($basket);
             $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
             $systemTarget = (int)round($netChf * 100) >= 8900 ? 0.0
@@ -118,7 +92,9 @@ class SwissShippingService
             $before = $event->getShippingCosts();
             $event->setShippingCosts($grossTarget);
             $this->getLogger(self::class)->error('SwissShippingBasketResultDebug', [
-                'profileId'=>$profileId, 'netChf'=>$netChf, 'before'=>$before,
+                'probeVersion'=>'0.5.41', 'pluginSetId'=>pluginApp(Application::class)->getPluginSetId(),
+                'sessionShipping'=>pluginApp(SessionStorageRepositoryContract::class)->getOrder()->shippingCosts,
+                'basketShipping'=>$basket->shippingAmount, 'profileId'=>$profileId, 'netChf'=>$netChf, 'before'=>$before,
                 'target'=>$grossTarget, 'result'=>$event->getShippingCosts()
             ]);
         } catch (\Throwable $error) {
