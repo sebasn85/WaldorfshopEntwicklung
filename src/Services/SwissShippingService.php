@@ -1,0 +1,111 @@
+<?php
+namespace WaldorfshopErweiterungen\Services;
+
+use Plenty\Modules\Basket\Contracts\BasketRepositoryContract;
+use Plenty\Modules\Basket\Contracts\BasketItemRepositoryContract;
+use Plenty\Modules\Frontend\Contracts\CurrencyExchangeRepositoryContract;
+use Plenty\Modules\Order\Shipping\Contracts\ParcelServicePresetRepositoryContract;
+use Plenty\Modules\Webshop\Contracts\CheckoutRepositoryContract;
+use Plenty\Modules\Webshop\Contracts\ContactRepositoryContract;
+use Plenty\Modules\Webshop\Contracts\SessionStorageRepositoryContract;
+use Plenty\Plugin\Application;
+use Plenty\Plugin\Log\Loggable;
+
+/** Fixed CHF standard postage for Switzerland; special/combined presets stay native. */
+class SwissShippingService
+{
+    use Loggable;
+
+    const POSTAGE = 6.99;
+    const FREE_FROM_NET = 89.00;
+    const STANDARD_PROFILES = [6, 22, 27, 29];
+    private static $quoting = false;
+    private $native = [];
+
+    public static function quoting(): bool { return self::$quoting; }
+
+    public function eligible($basket): bool
+    {
+        return $basket && !$basket->orderId
+            && (int)pluginApp(CheckoutRepositoryContract::class)->getShippingCountryId() === 4
+            && count($basket->basketItems) > 0;
+    }
+
+    /** Net merchandise only, after promotional discount, never including postage/contribution. */
+    public function netValueChf($basket): float
+    {
+        $net = (float)$basket->itemSumNet;
+        $order = pluginApp(SessionStorageRepositoryContract::class)->getOrder();
+        if ($order && $order->couponCodeValidation) {
+            $net -= (float)$order->couponCodeValidation->salesDiscountNet;
+        }
+        $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
+        $currency = $basket->currency ?: $currencies->getDefaultCurrency();
+        if ($currency === 'CHF') return max(0, $net);
+        if ($currency !== $currencies->getDefaultCurrency()) {
+            $net = $currencies->convertToDefaultCurrency($currency, $net);
+        }
+        return max(0, $currencies->convertFromDefaultCurrency('CHF', $net));
+    }
+
+    public function apply($event): void
+    {
+        if (self::$quoting || $event->getOrderId() > 0) return;
+        $profileId = (int)$event->getShippingProfileId();
+        if (!in_array($profileId, self::STANDARD_PROFILES, true)) return;
+        $basket = pluginApp(BasketRepositoryContract::class)->load();
+        if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
+        try {
+            $native = $this->nativeQuotes($basket);
+            if (!array_key_exists($profileId, $native)) return;
+            $free = (int)round($this->netValueChf($basket) * 100) >= 8900;
+            $grossTarget = 0.0;
+            if (!$free) {
+                $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
+                $grossTarget = $currencies->convertToDefaultCurrency('CHF', self::POSTAGE)
+                    * $this->shippingTaxFactor($basket);
+            }
+            $event->addAdditionalFee($grossTarget - $native[$profileId]);
+        } catch (\Throwable $error) {
+            $this->getLogger(self::class)->error('SwissShippingCalculation', ['message'=>$error->getMessage()]);
+        }
+    }
+
+    private function nativeQuotes($basket): array
+    {
+        $key = md5(serialize([$basket->currency, $basket->itemSumNet, $basket->couponCode, $basket->basketItems]));
+        if (isset($this->native[$key])) return $this->native[$key];
+        $classId = pluginApp(ContactRepositoryContract::class)->getContactClassId();
+        $params = ['countryId'=>4, 'webstoreId'=>pluginApp(Application::class)->getWebstoreId(),
+            'skipCheckForMethodOfPaymentId'=>true];
+        self::$quoting = true;
+        try {
+            $rows = pluginApp(ParcelServicePresetRepositoryContract::class)
+                ->getLastWeightedPresetCombinations(clone $basket, $classId, $params);
+        } finally {
+            self::$quoting = false;
+        }
+        $native = [];
+        foreach ($rows as $row) {
+            $id = $row['parcelServicePresetId'] ?? null;
+            // A combined profile (e.g. "29_13") must retain all special-goods charges.
+            if (!is_numeric($id) || !in_array((int)$id, self::STANDARD_PROFILES, true)) continue;
+            if (!isset($row['shippingAmount']) || !is_numeric($row['shippingAmount'])) continue;
+            $native[(int)$id] = (float)$row['shippingAmount'];
+        }
+        return $this->native[$key] = $native;
+    }
+
+    private function shippingTaxFactor($basket): float
+    {
+        // The shipping event uses gross system-currency amounts. Export totals remove source VAT.
+        if ($basket->shippingAmount > 0 && $basket->shippingAmountNet > 0) {
+            return round($basket->shippingAmount / $basket->shippingAmountNet, 3);
+        }
+        $vat = 0.0;
+        foreach (pluginApp(BasketItemRepositoryContract::class)->all() as $item) {
+            $vat = max($vat, (float)$item->vat);
+        }
+        return 1 + $vat / 100;
+    }
+}
