@@ -50,6 +50,9 @@ class SwissShippingService
 
     public function apply($event): void
     {
+        if (!self::$quoting) $this->getLogger(self::class)->error('SwissShippingEntryDebug', [
+            'eventOrderId'=>$event->getOrderId(), 'eventProfile'=>$event->getShippingProfileId()
+        ]);
         if (self::$quoting || $event->getOrderId() > 0) return;
         $profileId = (int)$event->getShippingProfileId();
         $basket = pluginApp(BasketRepositoryContract::class)->load();
