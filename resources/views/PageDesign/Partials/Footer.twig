@@ -7,6 +7,20 @@
 {% set topButtonPosition    = config('Ceres.footer.to_top_button') %}
 
 {% set footerContainer = LayoutContainer.show("Ceres::Footer") | trim %}
+{# Swiss terms apply to every shared footer variant in this plugin set. #}
+{% set chFooterTerms = {
+    'de': '89 CHF Nettowarenwert (ausgenommen Sperrgut und Speditionsware)',
+    'en': 'CHF 89 net merchandise value (excluding bulky goods and freight)',
+    'fr': '89 CHF de valeur nette des articles (hors articles encombrants et transport par camion)',
+    'it': '89 CHF di valore netto della merce (esclusi articoli ingombranti e spedizioni con trasportatore)',
+    'es': '89 CHF de valor neto de los productos (excepto artículos voluminosos y transporte de mercancías)',
+    'nl': 'CHF 89 netto goederenwaarde (uitgezonderd grote artikelen en vrachtvervoer)'
+} %}
+{% set chFooterTerm = chFooterTerms[lang] | default(chFooterTerms.de) %}
+{% set footerContainer = footerContainer | replace({
+    '100 CHF': chFooterTerm, '100&nbsp;CHF': chFooterTerm, '100 CHF': chFooterTerm,
+    'CHF 100': chFooterTerm, 'CHF&nbsp;100': chFooterTerm, 'CHF 100': chFooterTerm
+}) %}
 {# Match published shipping terms without changing shared ShopBuilder data. #}
 {% if lang == 'fr' %}
     {% set footerContainer = footerContainer | replace({'à partir de 99 €': 'à partir de 129 €', 'à partir de 99&nbsp;€': 'à partir de 129&nbsp;€'}) %}
