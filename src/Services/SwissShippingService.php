@@ -66,7 +66,25 @@ class SwissShippingService
         }
         if (!in_array($profileId, self::STANDARD_PROFILES, true)) return;
         if (!$this->eligible($basket) || $basket->shippingDeleteByCoupon) return;
-        // Basket shipping is applied through AfterBasketChanged; do not recursively quote here.
+        try {
+            $native = $this->nativeQuotes($basket);
+            $this->getLogger(self::class)->error('SwissShippingNativeDebug', ['native'=>$native]);
+            if (!array_key_exists($profileId, $native)) return;
+            $free = (int)round($this->netValueChf($basket) * 100) >= 8900;
+            $grossTarget = 0.0;
+            if (!$free) {
+                $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
+                $grossTarget = $currencies->convertToDefaultCurrency('CHF', self::POSTAGE)
+                    * $this->shippingTaxFactor($basket);
+            }
+            $event->addAdditionalFee($grossTarget - $native[$profileId]);
+            $this->getLogger(self::class)->error('SwissShippingResultDebug', [
+                'profileId'=>$profileId, 'native'=>$native[$profileId], 'target'=>$grossTarget,
+                'netChf'=>$this->netValueChf($basket), 'fee'=>$event->getAdditonalFee()
+            ]);
+        } catch (\Throwable $error) {
+            $this->getLogger(self::class)->error('SwissShippingCalculation', ['message'=>$error->getMessage()]);
+        }
     }
 
 
@@ -79,6 +97,8 @@ class SwissShippingService
         $profileId = (string)$basket->shippingProfileId;
         if (!in_array($profileId, ['6', '22', '27', '29'], true)) return;
         try {
+            $native = $this->nativeQuotes($basket);
+            if (!isset($native[(int)$profileId])) return;
             $netChf = $this->netValueChf($basket);
             $currencies = pluginApp(CurrencyExchangeRepositoryContract::class);
             $systemTarget = (int)round($netChf * 100) >= 8900 ? 0.0
@@ -92,9 +112,7 @@ class SwissShippingService
             $before = $event->getShippingCosts();
             $event->setShippingCosts($grossTarget);
             $this->getLogger(self::class)->error('SwissShippingBasketResultDebug', [
-                'probeVersion'=>'0.5.41', 'pluginSetId'=>pluginApp(Application::class)->getPluginSetId(),
-                'sessionShipping'=>pluginApp(SessionStorageRepositoryContract::class)->getOrder()->shippingCosts,
-                'basketShipping'=>$basket->shippingAmount, 'profileId'=>$profileId, 'netChf'=>$netChf, 'before'=>$before,
+                'profileId'=>$profileId, 'netChf'=>$netChf, 'before'=>$before,
                 'target'=>$grossTarget, 'result'=>$event->getShippingCosts()
             ]);
         } catch (\Throwable $error) {
