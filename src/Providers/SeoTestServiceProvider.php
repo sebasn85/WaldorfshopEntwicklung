@@ -27,15 +27,7 @@ class SeoTestServiceProvider extends TemplateServiceProvider
         pluginApp(\Plenty\Plugin\Events\Dispatcher::class)->listen(
             \Plenty\Modules\Order\Shipping\Events\AfterShippingCostCalculated::class,
             function ($event) {
-                if (\WaldorfshopErweiterungen\Services\SwissShippingService::quoting()) return;
-                pluginApp(\WaldorfshopErweiterungen\Services\SwissShippingService::class)->apply($event);
                 pluginApp(\WaldorfshopErweiterungen\Services\ClimateContributionService::class)->apply($event);
-            }
-        );
-        pluginApp(\Plenty\Plugin\Events\Dispatcher::class)->listen(
-            \Plenty\Modules\Basket\Events\Basket\AfterBasketChanged::class,
-            function ($event) {
-                pluginApp(\WaldorfshopErweiterungen\Services\SwissShippingService::class)->applyBasket($event);
             }
         );
         $this->overrideTemplate(
