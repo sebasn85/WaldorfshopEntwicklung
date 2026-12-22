@@ -146,13 +146,14 @@ class ExportPriceDefaults extends CronHandler
 
     private function linkedToClient(int $id, int $plentyId): bool
     {
+        // Plenty's plugin sandbox forbids method_exists/is_iterable/get_object_vars.
         $links = pluginApp(VariationClientRepositoryContract::class)->findByVariationId($id);
-        if (is_object($links) && method_exists($links, 'all')) {
-            $links = $links->all();
+        if (is_object($links) && isset($links->plentyId)) {
+            $links = [$links];
         }
-        foreach (is_iterable($links) ? $links : [$links] as $link) {
-            $data = is_array($link) ? $link : (is_object($link) ? (array)(method_exists($link, 'toArray') ? $link->toArray() : get_object_vars($link)) : []);
-            if ((int)($data['plentyId'] ?? 0) === $plentyId) {
+        foreach ($links ?? [] as $link) {
+            $linked = is_array($link) ? ($link['plentyId'] ?? 0) : ($link->plentyId ?? 0);
+            if ((int)$linked === $plentyId) {
                 return true;
             }
         }

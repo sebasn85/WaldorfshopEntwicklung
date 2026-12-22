@@ -19,7 +19,7 @@ namespace {
         public function findOne($client, $id) { throw new \RuntimeException('No query results for model [Variation] ' . $client); }
         public function findByVariationId($id) {
             $rows = $this->allowed ? [(object)['plentyId' => 123, 'variationId' => $id], ['plentyId' => 555, 'variationId' => $id]] : [['plentyId' => 555, 'variationId' => $id]];
-            return $this->collection ? new class($rows) { private $r; function __construct($r) { $this->r = $r; } function all() { return $this->r; } } : $rows;
+            return $this->collection ? new \ArrayObject($rows) : $rows;
         }
     }
     class Prices {
