@@ -14,7 +14,13 @@ namespace {
     }
     class Clients {
         public $allowed = true;
-        public function findOne($client, $id) { if (!$this->allowed) throw new \RuntimeException('Client link removed'); }
+        public $collection = false;
+        // Production findOne() treated the client ID as a variation ID; the job must not depend on it.
+        public function findOne($client, $id) { throw new \RuntimeException('No query results for model [Variation] ' . $client); }
+        public function findByVariationId($id) {
+            $rows = $this->allowed ? [(object)['plentyId' => 123, 'variationId' => $id], ['plentyId' => 555, 'variationId' => $id]] : [['plentyId' => 555, 'variationId' => $id]];
+            return $this->collection ? new class($rows) { private $r; function __construct($r) { $this->r = $r; } function all() { return $this->r; } } : $rows;
+        }
     }
     class Prices {
         public $price = 25;
@@ -50,9 +56,11 @@ namespace {
         check($job->assign(6, 123, false) === 'skipped', 'Do not manufacture a source price');
     }
     $p->price = 9.95; $v->items[7] = fresh(7); $c->allowed = false;
-    $rejected = false;
-    try { $job->assign(7, 123, false); } catch (\RuntimeException $e) { $rejected = true; }
-    check($rejected && count($v->writes) === 2, 'Removed client link must prevent a write');
+    check($job->assign(7, 123, false) === 'skipped' && count($v->writes) === 2, 'Removed client link must prevent a write');
+    $c->allowed = true; $c->collection = true;
+    check($job->assign(7, 123, true) === 'eligible', 'Collection of client links is accepted');
+    check($job->assign(7, 555, true) === 'eligible' && $job->assign(7, 777, true) === 'skipped', 'Only the requested client counts');
+    $c->collection = false; $c->allowed = false;
     class Settings { public $enabled = false; public $dryRun = true; public function get($key, $default) { return substr($key, -7) === 'enabled' ? $this->enabled : $this->dryRun; } }
     class Stores { public $loads = 0; public $items = [['name' => 'Waldorfshop.eu', 'storeIdentifier' => 123]]; public function loadAll() { $this->loads++; return $this->items; } }
     class Filter { public function isVisibleForClient($id) {} public function hasNoAnyPriceCalculationUuid($ids) {} }

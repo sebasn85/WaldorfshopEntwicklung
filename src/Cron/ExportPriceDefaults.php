@@ -118,7 +118,12 @@ class ExportPriceDefaults extends CronHandler
             return 'skipped';
         }
         // Recheck authoritative data; never rely on a stale search hit for writes.
-        pluginApp(VariationClientRepositoryContract::class)->findOne($plentyId, $id);
+        // findOne() resolved the client ID as a variation in production
+        // ("No query results for model Variation 43817"), so read the variation's
+        // client links instead; there is no argument order to confuse.
+        if (!$this->linkedToClient($id, $plentyId)) {
+            return 'skipped';
+        }
         try {
             $source = pluginApp(VariationSalesPriceRepositoryContract::class)->show(1, $id);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -137,6 +142,21 @@ class ExportPriceDefaults extends CronHandler
         }
         $variations->update(['priceCalculationUUID' => self::DEFAULT_UUID], $id);
         return 'assigned';
+    }
+
+    private function linkedToClient(int $id, int $plentyId): bool
+    {
+        $links = pluginApp(VariationClientRepositoryContract::class)->findByVariationId($id);
+        if (is_object($links) && method_exists($links, 'all')) {
+            $links = $links->all();
+        }
+        foreach (is_iterable($links) ? $links : [$links] as $link) {
+            $data = is_array($link) ? $link : (is_object($link) ? (array)(method_exists($link, 'toArray') ? $link->toArray() : get_object_vars($link)) : []);
+            if ((int)($data['plentyId'] ?? 0) === $plentyId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function hasCalculation($variation): bool

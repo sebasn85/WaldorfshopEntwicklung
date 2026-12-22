@@ -96,3 +96,9 @@ Only test set429 is authorized. CI contracts are not proof of real event timing:
 
 - Entfernt: `SwissShippingService` und sein Test. Die Listener waren seit 0.5.43 abgeschaltet; die Schweiz nutzt die nativen Versandtabellen. Keine Laufzeitänderung.
 - Konfigurationstext ohne veralteten Hinweis „Testset 428“.
+
+## Preisautomatik: Mandantenprüfung (0.5.45)
+
+- In Produktion scheiterte jede Variante mit „No query results for model Variation 43817“: `findOne()` hat die Mandanten-ID als Varianten-ID gesucht. Es wurde deshalb nie etwas zugewiesen.
+- Die Prüfung liest jetzt alle Mandanten der Variante (`findByVariationId`) und sucht darin Waldorfshop.eu. Ohne Verknüpfung wird die Variante übersprungen, ohne zu schreiben.
+- Nach der Bereitstellung im Log prüfen, dass `ExportPriceDefaults.variantFailed` verschwindet. Die Schreibregeln bleiben unverändert: nur `priceCalculationUUID`, nur wenn leer.
