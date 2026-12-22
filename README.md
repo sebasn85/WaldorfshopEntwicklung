@@ -91,3 +91,8 @@ Allows the voluntary EUR 0.50 contribution for net-price baskets, including Swit
 Tagging listens to the native OrderCreated event, using its persisted sales-order ID. No HTTP method/path or middleware object state is used. It requires enabled EUR contribution consent for the current basket and matching variation quantities in the created order. Shipping/payment positions are ignored. Other order types, mismatching baskets/items and already consumed consent are skipped. The existing Klimaauftrag tag (ID353) is added idempotently, preserving all other tags. A successful write records taggedOrderId on this basket consent; tag storage errors are logged without failing the created order.
 
 Only test set429 is authorized. CI contracts are not proof of real event timing: verify a Vorkasse order with and without consent before any release. If basket items are cleared before OrderCreated is dispatched, the handler skips rather than tagging an unrelated order; this timing must be confirmed in the backend test.
+
+## Aufräumen Schritt 1 (0.5.44)
+
+- Entfernt: `SwissShippingService` und sein Test. Die Listener waren seit 0.5.43 abgeschaltet; die Schweiz nutzt die nativen Versandtabellen. Keine Laufzeitänderung.
+- Konfigurationstext ohne veralteten Hinweis „Testset 428“.
